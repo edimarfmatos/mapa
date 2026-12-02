@@ -2,7 +2,7 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Leitor de Código - Ambev</title>
     <!-- Biblioteca HTML5-QRCode -->
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
@@ -66,6 +66,11 @@
             background-color: #e74c3c;
         }
 
+        .btn-fullscreen {
+            background-color: #2c3e50;
+            display: none;
+        }
+
         .brand-title {
             font-size: 1.4rem;
             font-weight: bold;
@@ -106,6 +111,31 @@
             font-weight: bold;
             cursor: pointer;
             font-size: 0.85rem;
+            white-space: nowrap;
+        }
+
+        /* Aviso de rotação para celular em pé */
+        #rotate-warning {
+            display: none;
+            background-color: #fff3cd;
+            color: #856404;
+            border-bottom: 2px solid #000;
+            padding: 8px 12px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        #rotate-warning button {
+            background-color: #1a56c4;
+            color: #fff;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
             white-space: nowrap;
         }
 
@@ -233,6 +263,103 @@
         .cell-recebimento input { font-size: 1rem; color: #000; font-weight: bold; margin-top: 4px; }
         .accent-blue-bar-small { position: absolute; right: 0; top: 0; bottom: 0; width: 6px; background-color: #1a56c4; }
 
+        /* Ajustes automáticos para dispositivos móveis */
+        @media screen and (max-width: 920px) {
+            body {
+                padding: 0;
+                align-items: stretch;
+                background-color: #ffffff;
+            }
+
+            .app-container {
+                max-width: 100%;
+                width: 100vw;
+                min-height: 100vh;
+                border: none;
+                border-radius: 0;
+                box-shadow: none;
+                display: flex;
+                flex-direction: column;
+            }
+
+            #formPrincipal {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+            }
+
+            .main-grid {
+                flex: 1;
+                grid-template-columns: 85px 1.2fr 1.3fr;
+            }
+
+            .btn-fullscreen {
+                display: inline-block;
+            }
+
+            .top-bar {
+                padding: 6px 8px;
+            }
+
+            .brand-title {
+                font-size: 1.1rem;
+            }
+
+            .btn-top {
+                padding: 6px 10px;
+                font-size: 0.8rem;
+            }
+
+            .ean-bar-scanner {
+                padding: 6px 8px;
+            }
+
+            .ean-bar-scanner input {
+                padding: 5px 8px;
+                font-size: 0.95rem;
+            }
+
+            .cell {
+                padding: 4px 6px;
+            }
+
+            .cell-codigo input,
+            .cell-vencimento input {
+                font-size: 1.2rem;
+            }
+
+            .cell-descricao input,
+            .cell-bloqueio input,
+            .cell-recebimento input {
+                font-size: 0.9rem;
+            }
+
+            .sub-grid-3 {
+                margin: -4px -6px;
+            }
+
+            .sub-cell {
+                padding: 4px 3px;
+            }
+
+            .sub-cell select,
+            .sub-cell input {
+                font-size: 0.8rem;
+            }
+
+            #qrcode-container {
+                width: 72px;
+                height: 72px;
+            }
+        }
+
+        /* Mostra faixa de aviso apenas quando o celular estiver em pé (retrato) */
+        @media screen and (max-width: 768px) and (orientation: portrait) {
+            #rotate-warning {
+                display: flex;
+            }
+        }
+
         @page {
             margin: 0.8cm;
         }
@@ -246,7 +373,7 @@
                 display: block !important;
             }
 
-            .ean-bar-scanner, .top-bar, #cameraModal { 
+            .ean-bar-scanner, .top-bar, #cameraModal, #rotate-warning { 
                 display: none !important; 
             }
 
@@ -349,10 +476,16 @@
 <body>
 
 <div class="app-container">
+    <div id="rotate-warning">
+        <span>📱 Para melhor visualização, use na horizontal.</span>
+        <button type="button" id="btnForcarHorizontal">Tela Cheia / Girar</button>
+    </div>
+
     <div class="top-bar">
         <button class="btn-top" type="button">Leitor</button>
         <div class="brand-title">Seu Depósito</div>
         <div class="top-bar-buttons">
+            <button class="btn-top btn-fullscreen" type="button" id="btnTelaCheia" title="Expandir Tela">⛶ Tela</button>
             <button class="btn-top btn-clear" type="button" id="btnLimpar">Limpar</button>
             <button class="btn-top" type="submit" form="formPrincipal" id="btnEnviar">ENVIAR</button>
         </div>
@@ -459,6 +592,28 @@
 
     let qrcodeObj = null;
     let isNovoProduto = false;
+
+    // Ativa tela cheia e tenta travar orientação na horizontal no celular
+    async function ativarModoHorizontal() {
+        try {
+            const elem = document.documentElement;
+            if (!document.fullscreenElement) {
+                if (elem.requestFullscreen) {
+                    await elem.requestFullscreen();
+                } else if (elem.webkitRequestFullscreen) {
+                    await elem.webkitRequestFullscreen();
+                }
+            }
+            if (screen.orientation && screen.orientation.lock) {
+                await screen.orientation.lock('landscape');
+            }
+        } catch (err) {
+            console.log("Rotação automática bloqueada pelo navegador:", err);
+        }
+    }
+
+    document.getElementById('btnForcarHorizontal').addEventListener('click', ativarModoHorizontal);
+    document.getElementById('btnTelaCheia').addEventListener('click', ativarModoHorizontal);
 
     function ativarModoCadastro(ativo) {
         isNovoProduto = ativo;
