@@ -114,31 +114,6 @@
             white-space: nowrap;
         }
 
-        /* Aviso de rotação para celular em pé */
-        #rotate-warning {
-            display: none;
-            background-color: #fff3cd;
-            color: #856404;
-            border-bottom: 2px solid #000;
-            padding: 8px 12px;
-            font-size: 0.85rem;
-            font-weight: bold;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-        }
-
-        #rotate-warning button {
-            background-color: #1a56c4;
-            color: #fff;
-            border: none;
-            padding: 6px 12px;
-            border-radius: 4px;
-            font-weight: bold;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-
         /* Modal da Câmera */
         #cameraModal {
             display: none;
@@ -353,13 +328,6 @@
             }
         }
 
-        /* Mostra faixa de aviso apenas quando o celular estiver em pé (retrato) */
-        @media screen and (max-width: 768px) and (orientation: portrait) {
-            #rotate-warning {
-                display: flex;
-            }
-        }
-
         @page {
             margin: 0.8cm;
         }
@@ -373,7 +341,7 @@
                 display: block !important;
             }
 
-            .ean-bar-scanner, .top-bar, #cameraModal, #rotate-warning { 
+            .ean-bar-scanner, .top-bar, #cameraModal { 
                 display: none !important; 
             }
 
@@ -476,16 +444,10 @@
 <body>
 
 <div class="app-container">
-    <div id="rotate-warning">
-        <span>📱 Para melhor visualização, use na horizontal.</span>
-        <button type="button" id="btnForcarHorizontal">Tela Cheia / Girar</button>
-    </div>
-
     <div class="top-bar">
         <button class="btn-top" type="button">Leitor</button>
         <div class="brand-title">Seu Depósito</div>
         <div class="top-bar-buttons">
-            <button class="btn-top btn-fullscreen" type="button" id="btnTelaCheia" title="Expandir Tela">⛶ Tela</button>
             <button class="btn-top btn-clear" type="button" id="btnLimpar">Limpar</button>
             <button class="btn-top" type="submit" form="formPrincipal" id="btnEnviar">ENVIAR</button>
         </div>
@@ -576,6 +538,15 @@
 <script>
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxNNiz23sew5OyKCRi8lX_RLjd7b-YvBr7biFEE6p0JjHbrdGHaHUDOGP66BHnq_CMvgQ/exec";
 
+    // Força o bloqueio da orientação para paisagem assim que o DOM carrega
+    document.addEventListener("DOMContentLoaded", function() {
+        if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock('landscape').catch(function(error) {
+                console.log("Bloqueio de orientação automático não permitido pelo navegador:", error);
+            });
+        }
+    });
+
     const eanInput = document.getElementById('eanInput');
     const codigoInput = document.getElementById('codigo');
     const descricaoInput = document.getElementById('descricao');
@@ -592,28 +563,6 @@
 
     let qrcodeObj = null;
     let isNovoProduto = false;
-
-    // Ativa tela cheia e tenta travar orientação na horizontal no celular
-    async function ativarModoHorizontal() {
-        try {
-            const elem = document.documentElement;
-            if (!document.fullscreenElement) {
-                if (elem.requestFullscreen) {
-                    await elem.requestFullscreen();
-                } else if (elem.webkitRequestFullscreen) {
-                    await elem.webkitRequestFullscreen();
-                }
-            }
-            if (screen.orientation && screen.orientation.lock) {
-                await screen.orientation.lock('landscape');
-            }
-        } catch (err) {
-            console.log("Rotação automática bloqueada pelo navegador:", err);
-        }
-    }
-
-    document.getElementById('btnForcarHorizontal').addEventListener('click', ativarModoHorizontal);
-    document.getElementById('btnTelaCheia').addEventListener('click', ativarModoHorizontal);
 
     function ativarModoCadastro(ativo) {
         isNovoProduto = ativo;
