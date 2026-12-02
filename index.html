@@ -48,6 +48,7 @@
         .top-bar-buttons {
             display: flex;
             gap: 8px;
+            align-items: center;
         }
 
         .btn-top {
@@ -66,9 +67,8 @@
             background-color: #e74c3c;
         }
 
-        .btn-fullscreen {
+        .btn-paisagem {
             background-color: #2c3e50;
-            display: none;
         }
 
         .brand-title {
@@ -238,7 +238,7 @@
         .cell-recebimento input { font-size: 1rem; color: #000; font-weight: bold; margin-top: 4px; }
         .accent-blue-bar-small { position: absolute; right: 0; top: 0; bottom: 0; width: 6px; background-color: #1a56c4; }
 
-        /* Ajustes automáticos para dispositivos móveis */
+        /* Ajustes automáticos para dispositivos móveis e tela paisagem */
         @media screen and (max-width: 920px) {
             body {
                 padding: 0;
@@ -266,10 +266,6 @@
             .main-grid {
                 flex: 1;
                 grid-template-columns: 85px 1.2fr 1.3fr;
-            }
-
-            .btn-fullscreen {
-                display: inline-block;
             }
 
             .top-bar {
@@ -448,6 +444,7 @@
         <button class="btn-top" type="button">Leitor</button>
         <div class="brand-title">Seu Depósito</div>
         <div class="top-bar-buttons">
+            <button class="btn-top btn-paisagem" type="button" id="btnPaisagem" onclick="forcarPaisagem()">Tela Paisagem</button>
             <button class="btn-top btn-clear" type="button" id="btnLimpar">Limpar</button>
             <button class="btn-top" type="submit" form="formPrincipal" id="btnEnviar">ENVIAR</button>
         </div>
@@ -538,12 +535,29 @@
 <script>
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxNNiz23sew5OyKCRi8lX_RLjd7b-YvBr7biFEE6p0JjHbrdGHaHUDOGP66BHnq_CMvgQ/exec";
 
-    // Força o bloqueio da orientação para paisagem assim que o DOM carrega
+    // Ativa tela cheia e trava orientação nativa em paisagem (sem distorcer proporções via CSS)
+    async function forcarPaisagem() {
+        try {
+            const elem = document.documentElement;
+            if (!document.fullscreenElement) {
+                if (elem.requestFullscreen) {
+                    await elem.requestFullscreen();
+                } else if (elem.webkitRequestFullscreen) {
+                    await elem.webkitRequestFullscreen();
+                }
+            }
+            if (screen.orientation && screen.orientation.lock) {
+                await screen.orientation.lock("landscape");
+            }
+        } catch (err) {
+            console.log("Aviso de orientação:", err);
+        }
+    }
+
+    // Tentativa automática no carregamento
     document.addEventListener("DOMContentLoaded", function() {
         if (screen.orientation && screen.orientation.lock) {
-            screen.orientation.lock('landscape').catch(function(error) {
-                console.log("Bloqueio de orientação automático não permitido pelo navegador:", error);
-            });
+            screen.orientation.lock("landscape").catch(function() {});
         }
     });
 
