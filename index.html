@@ -1,44 +1,903 @@
-<button id="btn-girar" type="button" onclick="alternarRotacao()">
-  Girar tela
-</button>
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Leitor de Código - Ambev</title>
+    <!-- Biblioteca HTML5-QRCode -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <!-- Biblioteca para Geração de QR Code -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+        }
 
-<style>
-  #btn-girar {
-    padding: 10px 16px;
-    font-size: 16px;
-    border-radius: 8px;
-    border: none;
-    background: #1b6ca8;
-    color: #fff;
-    cursor: pointer;
-  }
+        body {
+            background-color: #f2f3f7;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 10px;
+            transition: transform 0.3s ease;
+        }
 
-  .tela-girada {
-    transform: rotate(90deg);
-    transform-origin: center center;
-  }
-</style>
+        /* Classe para girar a tela manualmente */
+        .tela-girada {
+            transform: rotate(90deg);
+            transform-origin: center center;
+            width: 100vh;
+            height: 100vw;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 900px;
+            background: #ffffff;
+            border: 2px solid #000000;
+            border-radius: 6px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #ffffff;
+            padding: 8px 12px;
+            border-bottom: 2px solid #000000;
+            gap: 10px;
+        }
+
+        .top-bar-buttons {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .btn-top {
+            background-color: #1a56c4;
+            color: white;
+            font-weight: bold;
+            font-size: 0.9rem;
+            padding: 8px 16px;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+
+        .btn-clear {
+            background-color: #e74c3c;
+        }
+
+        .btn-girar {
+            background-color: #2c3e50;
+        }
+
+        .brand-title {
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: #111;
+        }
+
+        .ean-bar-scanner {
+            background: #eef2f7;
+            padding: 8px 12px;
+            border-bottom: 2px solid #000000;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .ean-bar-scanner label {
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #111;
+            white-space: nowrap;
+        }
+
+        .ean-bar-scanner input {
+            width: 100%;
+            border: 2px solid #000000;
+            border-radius: 4px;
+            padding: 6px 10px;
+            font-weight: bold;
+            font-size: 1rem;
+        }
+
+        .btn-camera {
+            background-color: #27ae60;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 0.85rem;
+            white-space: nowrap;
+        }
+
+        /* Modal da Câmera */
+        #cameraModal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 9999;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+        }
+
+        #reader {
+            width: 100%;
+            max-width: 420px;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .btn-close-cam {
+            margin-top: 15px;
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 110px 1.5fr 1.2fr;
+            grid-template-rows: auto auto auto;
+        }
+
+        .cell {
+            border: 1px solid #000000;
+            padding: 6px 8px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            background-color: #fff;
+            overflow: hidden;
+        }
+
+        .cell-label {
+            font-size: 0.7rem;
+            color: #222;
+            font-weight: 800;
+            margin-bottom: 2px;
+            text-transform: uppercase;
+        }
+
+        .cell input, .cell select {
+            border: none;
+            outline: none;
+            background: transparent;
+            width: 100%;
+            font-weight: bold;
+        }
+
+        .cell-printer {
+            grid-column: 1 / 2;
+            grid-row: 1 / 2;
+            align-items: center;
+            justify-content: center;
+            background-color: #f8fafc;
+            min-height: 70px;
+            cursor: pointer;
+        }
+
+        .printer-icon { width: 36px; height: 36px; fill: #000; transition: transform 0.1s; }
+        .cell-printer:hover .printer-icon { transform: scale(1.1); }
+
+        .cell-codigo { grid-column: 2 / 3; grid-row: 1 / 2; }
+        .cell-codigo input { font-size: 1.5rem; color: #000; font-weight: 800; }
+
+        .cell-descricao { grid-column: 3 / 4; grid-row: 1 / 2; background-color: #fff; transition: background-color 0.2s; }
+        .cell-descricao.modo-cadastro { background-color: #fff8e6; }
+        .cell-descricao input { font-size: 1rem; text-transform: uppercase; color: #000; font-weight: 800; margin-top: 4px; }
+
+        .cell-qrcode { grid-column: 1 / 2; grid-row: 2 / 3; align-items: center; justify-content: center; padding: 4px; }
+        
+        #qrcode-container {
+            width: 90px;
+            height: 90px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #qrcode-container img {
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        .cell-vencimento { grid-column: 2 / 3; grid-row: 2 / 3; position: relative; background-color: #fff; }
+        .cell-vencimento input { font-size: 1.5rem; font-weight: 900; color: #000; margin-top: 2px; }
+
+        .accent-blue-bar { position: absolute; right: 0; top: 0; bottom: 0; width: 8px; background-color: #1a56c4; }
+
+        .sub-grid-3 {
+            grid-column: 3 / 4; grid-row: 2 / 3;
+            display: grid; grid-template-columns: 1fr 1fr 1fr;
+            border-left: 1px solid #000000; margin: -6px -8px;
+        }
+
+        .sub-cell { border-right: 1px solid #000000; padding: 6px 4px; display: flex; flex-direction: column; justify-content: space-between; }
+        .sub-cell:last-child { border-right: none; }
+        .sub-cell select, .sub-cell input { font-size: 0.9rem; font-weight: bold; text-align: center; width: 100%; }
+        .sub-cell select { text-align: left; cursor: pointer; }
+
+        .cell-alocacao { grid-column: 1 / 2; grid-row: 3 / 4; min-height: 55px; }
+        .cell-bloqueio { grid-column: 2 / 3; grid-row: 3 / 4; }
+        .cell-bloqueio input { font-size: 1rem; color: #000; font-weight: bold; margin-top: 4px; }
+
+        .cell-recebimento { grid-column: 3 / 4; grid-row: 3 / 4; position: relative; }
+        .cell-recebimento input { font-size: 1rem; color: #000; font-weight: bold; margin-top: 4px; }
+        .accent-blue-bar-small { position: absolute; right: 0; top: 0; bottom: 0; width: 6px; background-color: #1a56c4; }
+
+        /* Ajustes automáticos para dispositivos móveis */
+        @media screen and (max-width: 920px) {
+            body {
+                padding: 0;
+                align-items: stretch;
+                background-color: #ffffff;
+            }
+
+            .app-container {
+                max-width: 100%;
+                width: 100vw;
+                min-height: 100vh;
+                border: none;
+                border-radius: 0;
+                box-shadow: none;
+                display: flex;
+                flex-direction: column;
+            }
+
+            #formPrincipal {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+            }
+
+            .main-grid {
+                flex: 1;
+                grid-template-columns: 85px 1.2fr 1.3fr;
+            }
+
+            .top-bar {
+                padding: 6px 8px;
+            }
+
+            .brand-title {
+                font-size: 1.1rem;
+            }
+
+            .btn-top {
+                padding: 6px 10px;
+                font-size: 0.8rem;
+            }
+
+            .ean-bar-scanner {
+                padding: 6px 8px;
+            }
+
+            .ean-bar-scanner input {
+                padding: 5px 8px;
+                font-size: 0.95rem;
+            }
+
+            .cell {
+                padding: 4px 6px;
+            }
+
+            .cell-codigo input,
+            .cell-vencimento input {
+                font-size: 1.2rem;
+            }
+
+            .cell-descricao input,
+            .cell-bloqueio input,
+            .cell-recebimento input {
+                font-size: 0.9rem;
+            }
+
+            .sub-grid-3 {
+                margin: -4px -6px;
+            }
+
+            .sub-cell {
+                padding: 4px 3px;
+            }
+
+            .sub-cell select,
+            .sub-cell input {
+                font-size: 0.8rem;
+            }
+
+            #qrcode-container {
+                width: 72px;
+                height: 72px;
+            }
+        }
+
+        @page {
+            margin: 0.8cm;
+        }
+
+        @media print {
+            html, body {
+                height: 100% !important;
+                background: #fff !important; 
+                padding: 0 !important; 
+                margin: 0 !important;
+                display: block !important;
+                transform: none !important;
+            }
+
+            .ean-bar-scanner, .top-bar, #cameraModal { 
+                display: none !important; 
+            }
+
+            .app-container { 
+                border: 3px solid #000000 !important; 
+                box-shadow: none !important; 
+                width: 100% !important; 
+                height: 88vh !important; 
+                max-width: 100% !important; 
+                border-radius: 0 !important;
+                display: flex !important;
+                flex-direction: column !important;
+            }
+
+            #formPrincipal {
+                height: 100% !important;
+                width: 100% !important;
+            }
+
+            .main-grid {
+                height: 100% !important;
+                display: grid !important;
+                grid-template-columns: 22% 43% 35% !important;
+                grid-template-rows: 1fr 1.2fr 1fr !important;
+            }
+
+            .cell {
+                border: 2px solid #000000 !important;
+                padding: 12px 15px !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: space-between !important;
+            }
+
+            .cell-descricao.modo-cadastro {
+                background-color: #fff !important;
+            }
+
+            .cell-label {
+                font-size: 1.1rem !important;
+                font-weight: 900 !important;
+            }
+
+            .cell input, .sub-cell input, .sub-cell select {
+                font-size: 1.8rem !important;
+                font-weight: bold !important;
+            }
+
+            .cell-codigo input {
+                font-size: 3rem !important;
+            }
+
+            .cell-descricao input {
+                font-size: 2.2rem !important;
+            }
+
+            .cell-vencimento input {
+                font-size: 3.2rem !important;
+            }
+
+            .cell-qrcode {
+                padding: 8px !important;
+            }
+
+            #qrcode-container {
+                width: 100% !important;
+                height: 100% !important;
+                max-width: 180px !important;
+                max-height: 180px !important;
+            }
+
+            #qrcode-container img {
+                width: 100% !important;
+                height: 100% !important;
+                object-fit: contain !important;
+            }
+
+            .printer-icon {
+                width: 80px !important;
+                height: 80px !important;
+            }
+
+            .sub-grid-3 {
+                border-left: 2px solid #000000 !important;
+                margin: -12px -15px !important;
+                grid-template-columns: 1fr 1fr 1fr !important;
+            }
+
+            .sub-cell {
+                border-right: 2px solid #000000 !important;
+                padding: 10px 8px !important;
+            }
+
+            .accent-blue-bar, .accent-blue-bar-small {
+                background-color: #000 !important;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="top-bar">
+        <button class="btn-top" type="button">Leitor</button>
+        <div class="brand-title">Seu Depósito</div>
+        <div class="top-bar-buttons">
+            <button class="btn-top btn-girar" type="button" id="btnGirarTela" onclick="alternarRotacao()">Girar Tela</button>
+            <button class="btn-top btn-clear" type="button" id="btnLimpar">Limpar</button>
+            <button class="btn-top" type="submit" form="formPrincipal" id="btnEnviar">ENVIAR</button>
+        </div>
+    </div>
+
+    <div class="ean-bar-scanner">
+        <label for="eanInput">Bipar EAN/QR:</label>
+        <input type="text" id="eanInput" placeholder="Escaneie ou digite..." autofocus>
+        <button type="button" class="btn-camera" id="btnOpenCam">📷 Câmera</button>
+    </div>
+
+    <form id="formPrincipal">
+        <div class="main-grid">
+            <div class="cell cell-printer" id="btnImprimir" title="Clique para Imprimir Palete">
+                <svg class="printer-icon" viewBox="0 0 24 24">
+                    <path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/>
+                </svg>
+            </div>
+
+            <div class="cell cell-codigo">
+                <span class="cell-label">Código</span>
+                <input type="text" id="codigo" placeholder="..." required>
+            </div>
+
+            <div class="cell cell-descricao" id="boxDescricao">
+                <span class="cell-label" id="labelDescricao">Descrição</span>
+                <input type="text" id="descricao" placeholder="..." readonly required>
+            </div>
+
+            <div class="cell cell-qrcode">
+                <div id="qrcode-container"></div>
+            </div>
+
+            <div class="cell cell-vencimento">
+                <span class="cell-label">Vencimento</span>
+                <input type="text" id="vencimento" placeholder="DD/MM/AAAA" maxlength="10">
+                <div class="accent-blue-bar"></div>
+            </div>
+
+            <div class="sub-grid-3">
+                <div class="sub-cell">
+                    <span class="cell-label">Local</span>
+                    <select id="local">
+                        <option value="Tenda" selected>Tenda</option>
+                        <option value="Depósito">Depósito</option>
+                        <option value="Avarias">Avarias</option>
+                    </select>
+                </div>
+                <div class="sub-cell">
+                    <span class="cell-label">Qtd.</span>
+                    <input type="text" id="qtd" value="1">
+                </div>
+                <div class="sub-cell">
+                    <span class="cell-label">Tipo</span>
+                    <select id="tipo">
+                        <option value="CX" selected>Caixa (CX)</option>
+                        <option value="PL">Pallet (PL)</option>
+                        <option value="UN">Unidade (UN)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="cell cell-alocacao">
+                <span class="cell-label">Alocação (Endereço)</span>
+                <input type="text" id="alocacao" placeholder="Digite a posição...">
+            </div>
+
+            <div class="cell cell-bloqueio">
+                <span class="cell-label">Bloqueio</span>
+                <input type="text" id="bloqueio" placeholder="Auto" readonly>
+            </div>
+
+            <div class="cell cell-recebimento">
+                <span class="cell-label">Data de Recebimento</span>
+                <input type="text" id="recebimento" readonly>
+                <div class="accent-blue-bar-small"></div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Modal da Câmera -->
+<div id="cameraModal">
+    <div id="reader"></div>
+    <button class="btn-close-cam" id="btnCloseCam">Fechar Câmera</button>
+</div>
 
 <script>
-  let girado = sessionStorage.getItem("telaGirada") === "true";
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxNNiz23sew5OyKCRi8lX_RLjd7b-YvBr7biFEE6p0JjHbrdGHaHUDOGP66BHnq_CMvgQ/exec";
 
-  function aplicarEstado() {
-    document.body.classList.toggle("tela-girada", girado);
-  }
+    // Lógica para controle manual de rotação persistente
+    let girado = sessionStorage.getItem("telaGirada") === "true";
 
-  async function alternarRotacao() {
-    girado = !girado;
-    sessionStorage.setItem("telaGirada", String(girado));
-    aplicarEstado();
-
-    try {
-      if (screen.orientation && screen.orientation.lock) {
-        await screen.orientation.lock(girado ? "landscape" : "portrait");
-      }
-    } catch (e) {
-      // Navegadores móveis costumam bloquear o lock fora de tela cheia; o estado visual permanece.
+    function aplicarEstadoRotacao() {
+        document.body.classList.toggle("tela-girada", girado);
     }
-  }
 
-  aplicarEstado();
+    async function alternarRotacao() {
+        girado = !girado;
+        sessionStorage.setItem("telaGirada", String(girado));
+        aplicarEstadoRotacao();
+
+        try {
+            if (screen.orientation && screen.orientation.lock) {
+                await screen.orientation.lock(girado ? "landscape" : "portrait");
+            }
+        } catch (e) {
+            console.log("Bloqueio de orientação via API ignorado pelo navegador.");
+        }
+    }
+
+    // Força o bloqueio da orientação para paisagem no carregamento inicial
+    document.addEventListener("DOMContentLoaded", function() {
+        aplicarEstadoRotacao();
+        if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock('landscape').catch(function(error) {
+                console.log("Bloqueio inicial não permitido pelo navegador:", error);
+            });
+        }
+    });
+
+    const eanInput = document.getElementById('eanInput');
+    const codigoInput = document.getElementById('codigo');
+    const descricaoInput = document.getElementById('descricao');
+    const boxDescricao = document.getElementById('boxDescricao');
+    const labelDescricao = document.getElementById('labelDescricao');
+    const vencimentoInput = document.getElementById('vencimento');
+    const bloqueioInput = document.getElementById('bloqueio');
+    const recebimentoInput = document.getElementById('recebimento');
+    const tipoSelect = document.getElementById('tipo');
+    const localSelect = document.getElementById('local');
+    const qtdInput = document.getElementById('qtd');
+    const alocacaoInput = document.getElementById('alocacao');
+    const qrCodeContainer = document.getElementById('qrcode-container');
+
+    let qrcodeObj = null;
+    let isNovoProduto = false;
+
+    function ativarModoCadastro(ativo) {
+        isNovoProduto = ativo;
+        if (ativo) {
+            descricaoInput.removeAttribute('readonly');
+            boxDescricao.classList.add('modo-cadastro');
+            labelDescricao.innerText = "Descrição (Novo Produto - Digite)";
+        } else {
+            descricaoInput.setAttribute('readonly', true);
+            boxDescricao.classList.remove('modo-cadastro');
+            labelDescricao.innerText = "Descrição";
+        }
+    }
+
+    function setHojeRecebimento() {
+        const hoje = new Date();
+        const d = String(hoje.getDate()).padStart(2, '0');
+        const m = String(hoje.getMonth() + 1).padStart(2, '0');
+        const a = hoje.getFullYear();
+        recebimentoInput.value = `${d}/${m}/${a}`;
+    }
+    setHojeRecebimento();
+
+    function tocarBip() {
+        try {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "sine";
+            osc.frequency.value = 1800;
+            osc.gain.value = 0.1;
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            setTimeout(() => {
+                osc.stop();
+                audioCtx.close();
+            }, 100);
+        } catch(e) {}
+    }
+
+    function atualizarQRCode() {
+        const eanVal = eanInput.value.trim();
+        const vencVal = vencimentoInput.value.trim();
+
+        if (!eanVal || !vencVal) {
+            qrCodeContainer.innerHTML = "";
+            return;
+        }
+
+        const payload = JSON.stringify({
+            ean: eanVal,
+            cod: codigoInput.value.trim(),
+            desc: descricaoInput.value.trim().toUpperCase(),
+            venc: vencVal,
+            bloq: bloqueioInput.value.trim(),
+            rec: recebimentoInput.value.trim()
+        });
+
+        qrCodeContainer.innerHTML = "";
+        qrcodeObj = new QRCode(qrCodeContainer, {
+            text: payload,
+            width: 160,
+            height: 160,
+            correctLevel: QRCode.CorrectLevel.M
+        });
+    }
+
+    let debounceTimer = null;
+    function processarLeitura(valor) {
+        let val = valor.trim();
+        if (val.length < 5) return;
+
+        const inicioJson = val.indexOf('{');
+        const fimJson = val.lastIndexOf('}');
+
+        if (inicioJson !== -1 && fimJson !== -1 && fimJson > inicioJson) {
+            const jsonString = val.substring(inicioJson, fimJson + 1);
+            try {
+                const data = JSON.parse(jsonString);
+                if (data.ean || data.cod) {
+                    tocarBip();
+                    ativarModoCadastro(false);
+                    if (data.ean) eanInput.value = data.ean;
+                    if (data.cod) codigoInput.value = data.cod;
+                    if (data.desc) descricaoInput.value = data.desc;
+                    if (data.venc) vencimentoInput.value = data.venc;
+                    if (data.bloq) bloqueioInput.value = data.bloq;
+                    if (data.rec) recebimentoInput.value = data.rec;
+                    
+                    atualizarQRCode();
+                    return;
+                }
+            } catch(e) {
+                console.warn("Falha ao interpretar JSON:", e);
+            }
+        }
+
+        ativarModoCadastro(false);
+        descricaoInput.value = "BUSCANDO...";
+        fetch(`${WEB_APP_URL}?ean=${encodeURIComponent(val)}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.encontrado) {
+                    tocarBip();
+                    ativarModoCadastro(false);
+                    codigoInput.value = data.codigo || "";
+                    descricaoInput.value = data.descricao || "";
+                    if (data.medida) {
+                        const medUpper = data.medida.toUpperCase();
+                        if (medUpper.includes("CX")) tipoSelect.value = "CX";
+                        else if (medUpper.includes("PL")) tipoSelect.value = "PL";
+                        else if (medUpper.includes("UN")) tipoSelect.value = "UN";
+                    }
+                    atualizarQRCode();
+                } else {
+                    codigoInput.value = "";
+                    descricaoInput.value = "";
+                    descricaoInput.placeholder = "Digite a descrição do novo produto...";
+                    ativarModoCadastro(true);
+                    codigoInput.focus();
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                descricaoInput.value = "ERRO NA BUSCA";
+            });
+    }
+
+    eanInput.addEventListener('input', function() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => processarLeitura(this.value), 250);
+    });
+
+    eanInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            clearTimeout(debounceTimer);
+            processarLeitura(this.value);
+        }
+    });
+
+    vencimentoInput.addEventListener('input', function(e) {
+        let v = this.value.replace(/\D/g, '');
+        if (v.length > 8) v = v.substring(0, 8);
+
+        if (v.length >= 5) {
+            this.value = `${v.substring(0,2)}/${v.substring(2,4)}/${v.substring(4)}`;
+        } else if (v.length >= 3) {
+            this.value = `${v.substring(0,2)}/${v.substring(2)}`;
+        } else {
+            this.value = v;
+        }
+
+        if (this.value.length === 10) {
+            const partes = this.value.split('/');
+            let dia = parseInt(partes[0], 10);
+            let mes = parseInt(partes[1], 10) - 1;
+            let ano = parseInt(partes[2], 10);
+
+            let dt = new Date(ano, mes, dia);
+            if (!isNaN(dt.getTime())) {
+                dt.setMonth(dt.getMonth() - 1);
+                if (dt.getDate() !== dia && dt.getDate() < 5) {
+                    dt.setDate(0);
+                }
+                let d = String(dt.getDate()).padStart(2, '0');
+                let m = String(dt.getMonth() + 1).padStart(2, '0');
+                let a = dt.getFullYear();
+
+                bloqueioInput.value = `${d}/${m}/${a}`;
+            }
+        } else {
+            bloqueioInput.value = "";
+        }
+
+        atualizarQRCode();
+    });
+
+    codigoInput.addEventListener('input', atualizarQRCode);
+    descricaoInput.addEventListener('input', atualizarQRCode);
+
+    function limparFormulario() {
+        eanInput.value = "";
+        codigoInput.value = "";
+        descricaoInput.value = "";
+        descricaoInput.placeholder = "...";
+        vencimentoInput.value = "";
+        bloqueioInput.value = "";
+        alocacaoInput.value = "";
+        qtdInput.value = "1";
+        localSelect.value = "Tenda";
+        tipoSelect.value = "CX";
+        qrCodeContainer.innerHTML = "";
+        ativarModoCadastro(false);
+        setHojeRecebimento();
+        eanInput.focus();
+    }
+
+    document.getElementById('btnLimpar').addEventListener('click', limparFormulario);
+
+    document.getElementById('btnImprimir').addEventListener('click', () => {
+        window.print();
+    });
+
+    document.getElementById('formPrincipal').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const btnEnviar = document.getElementById('btnEnviar');
+        btnEnviar.disabled = true;
+        btnEnviar.innerText = "ENVIANDO...";
+
+        const payload = {
+            ean: eanInput.value.trim(),
+            codigo: codigoInput.value.trim(),
+            descricao: descricaoInput.value.trim().toUpperCase(),
+            vencimento: vencimentoInput.value.trim(),
+            local: localSelect.value,
+            quantidade: qtdInput.value.trim(),
+            tipo: tipoSelect.value,
+            medida: tipoSelect.value,
+            alocacao: alocacaoInput.value.trim(),
+            bloqueio: bloqueioInput.value.trim(),
+            recebimento: recebimentoInput.value.trim()
+        };
+
+        fetch(WEB_APP_URL, {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        })
+        .then(res => res.json())
+        .then(res => {
+            if (res.resultado === "sucesso") {
+                const msgExtra = res.novoProduto ? "\nNovo produto cadastrado na aba 'Produtos'!" : "";
+                alert("Dados gravados com sucesso no Google Sheets!" + msgExtra);
+                limparFormulario();
+            } else {
+                alert("Erro retornado pela planilha: " + (res.mensagem || "desconhecido"));
+            }
+            btnEnviar.disabled = false;
+            btnEnviar.innerText = "ENVIAR";
+        })
+        .catch(err => {
+            console.error(err);
+            alert("Erro ao enviar dados para a planilha.");
+            btnEnviar.disabled = false;
+            btnEnviar.innerText = "ENVIAR";
+        });
+    });
+
+    let html5QrcodeScanner = null;
+    const cameraModal = document.getElementById('cameraModal');
+    const btnOpenCam = document.getElementById('btnOpenCam');
+    const btnCloseCam = document.getElementById('btnCloseCam');
+
+    btnOpenCam.addEventListener('click', () => {
+        cameraModal.style.display = 'flex';
+        
+        if (!html5QrcodeScanner) {
+            html5QrcodeScanner = new Html5Qrcode("reader");
+        }
+
+        const config = { 
+            fps: 30, 
+            qrbox: { width: 280, height: 280 },
+            videoConstraints: {
+                facingMode: "environment",
+                width: { min: 640, ideal: 1280 },
+                height: { min: 480, ideal: 720 }
+            },
+            formatsToSupport: [ 
+                Html5QrcodeSupportedFormats.EAN_13, 
+                Html5QrcodeSupportedFormats.EAN_8,
+                Html5QrcodeSupportedFormats.CODE_128,
+                Html5QrcodeSupportedFormats.QR_CODE
+            ]
+        };
+
+        html5QrcodeScanner.start(
+            { facingMode: "environment" }, 
+            config, 
+            (decodedText) => {
+                eanInput.value = decodedText;
+                processarLeitura(decodedText);
+                fecharCamera();
+            },
+            () => {}
+        ).catch(err => {
+            alert("Erro ao abrir a câmera: " + err);
+            fecharCamera();
+        });
+    });
+
+    function fecharCamera() {
+        if (html5QrcodeScanner && html5QrcodeScanner.isScanning) {
+            html5QrcodeScanner.stop().then(() => {
+                cameraModal.style.display = 'none';
+            }).catch(() => {
+                cameraModal.style.display = 'none';
+            });
+        } else {
+            cameraModal.style.display = 'none';
+        }
+    }
+
+    btnCloseCam.addEventListener('click', fecharCamera);
 </script>
+</body>
+</html>
