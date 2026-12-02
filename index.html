@@ -191,7 +191,8 @@
         .cell-codigo { grid-column: 2 / 3; grid-row: 1 / 2; }
         .cell-codigo input { font-size: 1.5rem; color: #000; font-weight: 800; }
 
-        .cell-descricao { grid-column: 3 / 4; grid-row: 1 / 2; background-color: #fff; }
+        .cell-descricao { grid-column: 3 / 4; grid-row: 1 / 2; background-color: #fff; transition: background-color 0.2s; }
+        .cell-descricao.modo-cadastro { background-color: #fff8e6; }
         .cell-descricao input { font-size: 1rem; text-transform: uppercase; color: #000; font-weight: 800; margin-top: 4px; }
 
         .cell-qrcode { grid-column: 1 / 2; grid-row: 2 / 3; align-items: center; justify-content: center; padding: 4px; }
@@ -213,7 +214,6 @@
 
         .accent-blue-bar { position: absolute; right: 0; top: 0; bottom: 0; width: 8px; background-color: #1a56c4; }
 
-        /* Ajuste: 1fr 1fr 1fr para dividir em tamanhos rigorosamente iguais */
         .sub-grid-3 {
             grid-column: 3 / 4; grid-row: 2 / 3;
             display: grid; grid-template-columns: 1fr 1fr 1fr;
@@ -233,9 +233,6 @@
         .cell-recebimento input { font-size: 1rem; color: #000; font-weight: bold; margin-top: 4px; }
         .accent-blue-bar-small { position: absolute; right: 0; top: 0; bottom: 0; width: 6px; background-color: #1a56c4; }
 
-        /* =================================================== */
-        /* REGRAS DE IMPRESSÃO - PAISAGEM EXPANDIDO AO MÁXIMO   */
-        /* =================================================== */
         @page {
             margin: 0.8cm;
         }
@@ -282,6 +279,10 @@
                 display: flex !important;
                 flex-direction: column !important;
                 justify-content: space-between !important;
+            }
+
+            .cell-descricao.modo-cadastro {
+                background-color: #fff !important;
             }
 
             .cell-label {
@@ -373,12 +374,12 @@
 
             <div class="cell cell-codigo">
                 <span class="cell-label">Código</span>
-                <input type="text" id="codigo" placeholder="...">
+                <input type="text" id="codigo" placeholder="..." required>
             </div>
 
-            <div class="cell cell-descricao">
-                <span class="cell-label">Descrição</span>
-                <input type="text" id="descricao" placeholder="..." readonly>
+            <div class="cell cell-descricao" id="boxDescricao">
+                <span class="cell-label" id="labelDescricao">Descrição</span>
+                <input type="text" id="descricao" placeholder="..." readonly required>
             </div>
 
             <div class="cell cell-qrcode">
@@ -445,6 +446,8 @@
     const eanInput = document.getElementById('eanInput');
     const codigoInput = document.getElementById('codigo');
     const descricaoInput = document.getElementById('descricao');
+    const boxDescricao = document.getElementById('boxDescricao');
+    const labelDescricao = document.getElementById('labelDescricao');
     const vencimentoInput = document.getElementById('vencimento');
     const bloqueioInput = document.getElementById('bloqueio');
     const recebimentoInput = document.getElementById('recebimento');
@@ -455,6 +458,20 @@
     const qrCodeContainer = document.getElementById('qrcode-container');
 
     let qrcodeObj = null;
+    let isNovoProduto = false;
+
+    function ativarModoCadastro(ativo) {
+        isNovoProduto = ativo;
+        if (ativo) {
+            descricaoInput.removeAttribute('readonly');
+            boxDescricao.classList.add('modo-cadastro');
+            labelDescricao.innerText = "Descrição (Novo Produto - Digite)";
+        } else {
+            descricaoInput.setAttribute('readonly', true);
+            boxDescricao.classList.remove('modo-cadastro');
+            labelDescricao.innerText = "Descrição";
+        }
+    }
 
     function setHojeRecebimento() {
         const hoje = new Date();
@@ -495,7 +512,7 @@
         const payload = JSON.stringify({
             ean: eanVal,
             cod: codigoInput.value.trim(),
-            desc: descricaoInput.value.trim(),
+            desc: descricaoInput.value.trim().toUpperCase(),
             venc: vencVal,
             bloq: bloqueioInput.value.trim(),
             rec: recebimentoInput.value.trim()
@@ -524,6 +541,7 @@
                 const data = JSON.parse(jsonString);
                 if (data.ean || data.cod) {
                     tocarBip();
+                    ativarModoCadastro(false);
                     if (data.ean) eanInput.value = data.ean;
                     if (data.cod) codigoInput.value = data.cod;
                     if (data.desc) descricaoInput.value = data.desc;
@@ -539,12 +557,14 @@
             }
         }
 
+        ativarModoCadastro(false);
         descricaoInput.value = "BUSCANDO...";
         fetch(`${WEB_APP_URL}?ean=${encodeURIComponent(val)}`)
             .then(res => res.json())
             .then(data => {
                 if (data.encontrado) {
                     tocarBip();
+                    ativarModoCadastro(false);
                     codigoInput.value = data.codigo || "";
                     descricaoInput.value = data.descricao || "";
                     if (data.medida) {
@@ -556,7 +576,10 @@
                     atualizarQRCode();
                 } else {
                     codigoInput.value = "";
-                    descricaoInput.value = "PRODUTO NÃO ENCONTRADO";
+                    descricaoInput.value = "";
+                    descricaoInput.placeholder = "Digite a descrição do novo produto...";
+                    ativarModoCadastro(true);
+                    codigoInput.focus();
                 }
             })
             .catch(err => {
@@ -616,11 +639,13 @@
     });
 
     codigoInput.addEventListener('input', atualizarQRCode);
+    descricaoInput.addEventListener('input', atualizarQRCode);
 
     function limparFormulario() {
         eanInput.value = "";
         codigoInput.value = "";
         descricaoInput.value = "";
+        descricaoInput.placeholder = "...";
         vencimentoInput.value = "";
         bloqueioInput.value = "";
         alocacaoInput.value = "";
@@ -628,6 +653,7 @@
         localSelect.value = "Tenda";
         tipoSelect.value = "CX";
         qrCodeContainer.innerHTML = "";
+        ativarModoCadastro(false);
         setHojeRecebimento();
         eanInput.focus();
     }
@@ -648,11 +674,12 @@
         const payload = {
             ean: eanInput.value.trim(),
             codigo: codigoInput.value.trim(),
-            descricao: descricaoInput.value.trim(),
+            descricao: descricaoInput.value.trim().toUpperCase(),
             vencimento: vencimentoInput.value.trim(),
             local: localSelect.value,
             quantidade: qtdInput.value.trim(),
             tipo: tipoSelect.value,
+            medida: tipoSelect.value,
             alocacao: alocacaoInput.value.trim(),
             bloqueio: bloqueioInput.value.trim(),
             recebimento: recebimentoInput.value.trim()
@@ -664,10 +691,15 @@
         })
         .then(res => res.json())
         .then(res => {
-            alert("Dados gravados com sucesso no Google Sheets!");
+            if (res.resultado === "sucesso") {
+                const msgExtra = res.novoProduto ? "\nNovo produto cadastrado na aba 'Produtos'!" : "";
+                alert("Dados gravados com sucesso no Google Sheets!" + msgExtra);
+                limparFormulario();
+            } else {
+                alert("Erro retornado pela planilha: " + (res.mensagem || "desconhecido"));
+            }
             btnEnviar.disabled = false;
             btnEnviar.innerText = "ENVIAR";
-            limparFormulario();
         })
         .catch(err => {
             console.error(err);
